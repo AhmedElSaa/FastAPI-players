@@ -1,0 +1,6 @@
+python3 -m venv .venv         # une seule fois
+source .venv/bin/activate     # Activer l'environnement
+python main.py                # Lancer le fichier
+uvicorn main:app --reload     # Lancer le serveur API
+http://127.0.0.1:8000/        # Route par defaut
+http://127.0.0.1:8000/docs    # Route de la doc avec la liste de nos appels
