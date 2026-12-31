@@ -32,8 +32,8 @@ def get_total_players():
 
 # Récuperer la liste des joueurs
 @app.get("/players")
-def get_players_list():
-    return list_players
+def get_players_list() -> list[Player]:
+    return list(list_players.values())
 
 # Recherche, filtre par poste et par nationnalité et tri (Titulaire ou non, minimum de buts, note minimale, nom, buts, assists, note et asc ou desc)
 # Exemple de requete: GET /players/search?position=Forward&min_goals=5&sortby=goals&order=desc
@@ -78,6 +78,8 @@ def get_player_by_id(id: int = Path(ge=1)) -> Player:
 def add_player(player: Player) -> Player:
     if player.id in list_players:
         raise HTTPException(status_code=409, detail="Le joueur existe deja")
+    if player.number in [p["number"] for p in list_players.values()]:
+        raise HTTPException(status_code=409, detail="Le numero de joueur existe deja")
     list_players[player.id] = asdict(player)
     return player
 
@@ -145,22 +147,20 @@ def get_mean_rating():
 @app.get("/stats/top-scorer")
 def get_best_goal_scorer(): 
     best_goal_scorer = None
-    best_goals = 0
     for player in list_players.values():
-        if player["goals"] > best_goals:
+        # Le premier joueur sert de point de départ, même avec 0 but
+        if best_goal_scorer is None or player["goals"] > best_goal_scorer["goals"]:
             best_goal_scorer = player
-            best_goals = player["goals"]
     return best_goal_scorer
 
 # Analyser et afficher le meilleur passeur
 @app.get("/stats/top-assister")
 def get_best_assister(): 
     best_assister = None
-    best_assist = 0
     for player in list_players.values():
-        if player["assists"] > best_assist:
+        # Le premier joueur sert de point de départ, même avec 0 passe
+        if best_assister is None or player["assists"] > best_assister["assists"]:
             best_assister = player
-            best_assist = player["assists"]
     return best_assister
 
 # Récuperer le nombre de joueur par poste
