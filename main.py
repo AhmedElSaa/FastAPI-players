@@ -35,6 +35,37 @@ def get_total_players():
 def get_players_list():
     return list_players
 
+# Recherche, filtre par poste et par nationnalité et tri (Titulaire ou non, minimum de buts, note minimale, nom, buts, assists, note et asc ou desc)
+# Exemple de requete: GET /players/search?position=Forward&min_goals=5&sortby=goals&order=desc
+@app.get("/players/search")
+def get_players_search(
+    position: str = Query(None), 
+    nationality: str = Query(None), 
+    is_starter: bool = Query(None), 
+    min_goals: int | None = Query(None, ge=0),
+    min_rating: float | None = Query(None, ge=0, le=10),
+    sortby: str = Query(None), 
+    order: str = Query(None)
+    ):
+    players = list(list_players.values())
+    if position:
+        players = [p for p in players if p["position"] == position]
+    if nationality:
+        players = [p for p in players if p["nationality"] == nationality]
+    if is_starter is not None:
+        players = [p for p in players if p["is_starter"] == is_starter]
+    if min_goals is not None:
+        players = [p for p in players if p["goals"] >= min_goals]
+    if min_rating is not None:
+        players = [p for p in players if p["rating"] >= min_rating]
+    if sortby is not None:
+        if sortby not in ["name", "goals", "assists", "rating"]:
+            raise HTTPException(status_code=400, detail="Critère de tri invalide")
+        players = sorted(players, key=lambda x: x[sortby], reverse=order == "desc")
+    if order is not None and order not in ["asc", "desc"]:
+        raise HTTPException(status_code=400, detail="Ordre de tri invalide (asc ou desc)")
+    return players
+
 # Récuperer un joueurs a partir de son ID
 @app.get("/players/{id}")
 def get_player_by_id(id: int = Path(ge=1)) -> Player:
@@ -55,7 +86,7 @@ def add_player(player: Player) -> Player:
 def update_player(player: Player, id: int = Path(ge=1)) -> Player:
     if id not in list_players:
         raise HTTPException(status_code=404, detail="Joueur non trouvé")
-    if player.number in [p.number for p in list_players.values()]:
+    if player.number in [p["number"] for p in list_players.values() if p["id"] != id]:
         raise HTTPException(status_code=409, detail="Le numero de joueur existe deja")
     if player.id != id:
         raise HTTPException(status_code=422, detail="L'id de l'URL et celui du joueur sont différents")
@@ -71,8 +102,7 @@ def delete_player(id: int = Path(ge=1)) -> Player:
     # del list_players[id]
     # return list(list_players.values())
     ### Ou Sinon ###
-    list_players.pop(id) # pop supprime le joueur et le renvoie
-    return list_players[id]
+    return list_players.pop(id)     # pop supprime le joueur et le renvoie
 
 # Afficher sans doublons les postes
 @app.get("/positions")
@@ -89,9 +119,6 @@ def get_all_nationalities():
     for player in list_players.values():
         nationalities.add(player["nationality"])
     return nationalities
-
-# Recherche, filtre et tri
-# @app.get("/players/search")
 
 # Calculer et afficher le nombre total de but
 @app.get("/stats/goal")

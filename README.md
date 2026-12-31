@@ -23,12 +23,6 @@ pip install -r requirements.txt
 uvicorn main:app --reload
 ```
 
-Ou
-
-```bash
-python main.py
-```
-
 ## Utilisation
 
 ### Afficher tous les joueurs
