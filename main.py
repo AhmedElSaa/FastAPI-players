@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException, Path, Query
 with open("players.json", "r") as f:
     players_list = json.load(f)
 # Indexer par Id : {1: {...}, 2: {...}} (k+1 car enumerate commence à 0)
-list_players = {k+1:v for k, v in enumerate(players_list)}
+list_players = {p["id"]: p for p in players_list}
 
 # Définir la structure d'un joueur sous forme de classe Python
 @dataclass
@@ -43,27 +43,27 @@ def get_player_by_id(id: int = Path(ge=1)) -> Player:
     return list_players[id] 
 
 # Ajouter un joueur
-@app.post("/players")
+@app.post("/players", status_code=201)
 def add_player(player: Player) -> Player:
     if player.id in list_players:
         raise HTTPException(status_code=409, detail="Le joueur existe deja")
     list_players[player.id] = asdict(player)
-    raise HTTPException(status_code=201, detail="Joueur ajouté avec succes")
+    return player
 
 # Modifier un joueur existant
-@app.put("/players/{id}")
+@app.put("/players/{id}", status_code=200)
 def update_player(player: Player, id: int = Path(ge=1)) -> Player:
     if id not in list_players:
         raise HTTPException(status_code=404, detail="Joueur non trouvé")
-    if player.number in list_players:
+    if player.number in [p.number for p in list_players.values()]:
         raise HTTPException(status_code=409, detail="Le numero de joueur existe deja")
     if player.id != id:
         raise HTTPException(status_code=422, detail="L'id de l'URL et celui du joueur sont différents")
     list_players[id] = asdict(player)
-    raise HTTPException(status_code=200, detail="Joueur modifié avec succes")
+    return player
 
 # Supprimer un joueur
-@app.delete("/players/{id}")
+@app.delete("/players/{id}", status_code=200)
 def delete_player(id: int = Path(ge=1)) -> Player:
     if id not in list_players:
         raise HTTPException(status_code=404, detail="Joueur non trouvé")
@@ -72,7 +72,7 @@ def delete_player(id: int = Path(ge=1)) -> Player:
     # return list(list_players.values())
     ### Ou Sinon ###
     list_players.pop(id) # pop supprime le joueur et le renvoie
-    raise HTTPException(status_code=200, detail="Joueur supprimé avec succes")
+    return list_players[id]
 
 # Afficher sans doublons les postes
 @app.get("/positions")
@@ -103,12 +103,14 @@ def get_total_goals():
 
 # Calculer et afficher la moyenne des notes totals
 @app.get("/stats/average-rating")
-def get_total_goals(): 
+def get_mean_rating(): 
     total_ratings = 0
     i = 0
     for player in list_players.values():
         total_ratings += player["rating"]
         i += 1
+    if i <= 0:
+        raise HTTPException(status_code=400, detail="Il n'y a pas de joueurs")
     mean_rating = total_ratings/i
     return round(mean_rating, 2) 
 
